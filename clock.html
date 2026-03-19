@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notion 多国时钟</title>
+    <style>
+        /* 整体样式 - 适配 Notion 简约风格 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+        body {
+            background: transparent; /* 透明背景适配 Notion */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 200px;
+            padding: 20px;
+        }
+        /* 时钟显示区域 */
+        .clock-container {
+            text-align: center;
+            background: #f7f6f3; /* Notion 浅灰背景 */
+            padding: 30px 20px;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            margin-bottom: 20px;
+            width: 100%;
+            max-width: 400px;
+        }
+        /* 时间数字样式 */
+        .time {
+            font-size: 48px;
+            font-weight: 600;
+            color: #37352f; /* Notion 主文字色 */
+            letter-spacing: 2px;
+            margin: 10px 0;
+        }
+        /* 日期和时区文字 */
+        .date {
+            font-size: 16px;
+            color: #6b7280;
+            margin-bottom: 5px;
+        }
+        .timezone {
+            font-size: 18px;
+            color: #2563eb;
+            font-weight: 500;
+        }
+        /* 时区选择器 */
+        .timezone-selector {
+            width: 100%;
+            max-width: 400px;
+            padding: 10px 15px;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            font-size: 16px;
+            color: #37352f;
+            background: #ffffff;
+            cursor: pointer;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .timezone-selector:focus {
+            border-color: #2563eb;
+        }
+    </style>
+</head>
+<body>
+    <div class="clock-container">
+        <div class="time" id="time">00:00:00</div>
+        <div class="date" id="date">2024-01-01 周一</div>
+        <div class="timezone" id="timezone-name">中国 (UTC+8)</div>
+    </div>
+    <select class="timezone-selector" id="timezone-select">
+        <!-- 原有时区 -->
+        <option value="Asia/Shanghai">中国 (北京/上海)</option>
+        <option value="Asia/Tokyo">日本 (东京)</option>
+        <option value="Asia/Seoul">韩国 (首尔)</option>
+        <option value="Europe/London">英国 (伦敦)</option>
+        <option value="Europe/Paris">法国 (巴黎)</option>
+        <option value="Europe/Berlin">德国 (柏林)</option>
+        <option value="Europe/Moscow">俄罗斯 (莫斯科)</option>
+        <option value="America/New_York">美国 (纽约)</option>
+        <option value="America/Los_Angeles">美国 (洛杉矶)</option>
+        <option value="America/Chicago">美国 (芝加哥)</option>
+        <option value="Australia/Sydney">澳大利亚 (悉尼)</option>
+        
+        <!-- 新增时区 -->
+        <option value="America/Sao_Paulo">巴西 (圣保罗)</option>
+        <option value="America/Lima">秘鲁 (利马)</option>
+        <option value="America/Asuncion">巴拉圭 (亚松森)</option>
+        <option value="Asia/Baku">阿塞拜疆 (巴库)</option>
+        <option value="America/Guayaquil">厄瓜多尔 (瓜亚基尔)</option>
+        <option value="Asia/Colombo">斯里兰卡 (科伦坡)</option>
+        <option value="Asia/Dhaka">孟加拉 (达卡)</option>
+        <option value="Asia/Kolkata">印度 (新德里)</option>
+        <option value="Asia/Bangkok">泰国 (曼谷)</option>
+        <option value="Asia/Jakarta">印度尼西亚 (雅加达)</option>
+        <option value="Asia/Ho_Chi_Minh">越南 (胡志明市)</option>
+        <option value="Asia/Kuala_Lumpur">马来西亚 (吉隆坡)</option>
+        <option value="Europe/Rome">意大利 (罗马)</option>
+        <option value="Asia/Manila">菲律宾 (马尼拉)</option>
+        <option value="Africa/Dar_es_Salaam">坦桑尼亚 (达累斯萨拉姆)</option>
+        <option value="Africa/Lagos">尼日利亚 (拉各斯)</option>
+        <option value="Asia/Kathmandu">尼泊尔 (加德满都)</option>
+        <option value="America/La_Paz">玻利维亚 (拉巴斯)</option>
+        <option value="Asia/Dubai">阿联酋 (迪拜)</option>
+        <option value="Africa/Cairo">埃及 (开罗)</option>
+    </select>
+
+    <script>
+        // 获取DOM元素
+        const timeElement = document.getElementById('time');
+        const dateElement = document.getElementById('date');
+        const timezoneNameElement = document.getElementById('timezone-name');
+        const timezoneSelect = document.getElementById('timezone-select');
+
+        // 时区名称映射（包含所有新增时区的UTC偏移量）
+        const timezoneDisplayNames = {
+            // 原有时区
+            'Asia/Shanghai': '中国 (UTC+8)',
+            'Asia/Tokyo': '日本 (UTC+9)',
+            'Asia/Seoul': '韩国 (UTC+9)',
+            'Europe/London': '英国 (UTC±0)',
+            'Europe/Paris': '法国 (UTC+1)',
+            'Europe/Berlin': '德国 (UTC+1)',
+            'Europe/Moscow': '俄罗斯 (UTC+3)',
+            'America/New_York': '美国纽约 (UTC-5/-4)',
+            'America/Los_Angeles': '美国洛杉矶 (UTC-8/-7)',
+            'America/Chicago': '美国芝加哥 (UTC-6/-5)',
+            'Australia/Sydney': '澳大利亚悉尼 (UTC+10/+11)',
+            
+            // 新增时区
+            'America/Sao_Paulo': '巴西 (UTC-3)',
+            'America/Lima': '秘鲁 (UTC-5)',
+            'America/Asuncion': '巴拉圭 (UTC-4)',
+            'Asia/Baku': '阿塞拜疆 (UTC+4)',
+            'America/Guayaquil': '厄瓜多尔 (UTC-5)',
+            'Asia/Colombo': '斯里兰卡 (UTC+5:30)',
+            'Asia/Dhaka': '孟加拉 (UTC+6)',
+            'Asia/Kolkata': '印度 (UTC+5:30)',
+            'Asia/Bangkok': '泰国 (UTC+7)',
+            'Asia/Jakarta': '印度尼西亚 (UTC+7)',
+            'Asia/Ho_Chi_Minh': '越南 (UTC+7)',
+            'Asia/Kuala_Lumpur': '马来西亚 (UTC+8)',
+            'Europe/Rome': '意大利 (UTC+1)',
+            'Asia/Manila': '菲律宾 (UTC+8)',
+            'Africa/Dar_es_Salaam': '坦桑尼亚 (UTC+3)',
+            'Africa/Lagos': '尼日利亚 (UTC+1)',
+            'Asia/Kathmandu': '尼泊尔 (UTC+5:45)',
+            'America/La_Paz': '玻利维亚 (UTC-4)',
+            'Asia/Dubai': '阿联酋迪拜 (UTC+4)',
+            'Africa/Cairo': '埃及 (UTC+2)'
+        };
+
+        // 更新时钟函数
+        function updateClock() {
+            const selectedTimezone = timezoneSelect.value;
+            const now = new Date();
+            
+            // 格式化时间（按选中时区）
+            const timeOptions = {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false,
+                timeZone: selectedTimezone
+            };
+            const dateOptions = {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                weekday: 'long',
+                timeZone: selectedTimezone
+            };
+
+            // 格式化显示
+            let timeString = now.toLocaleTimeString('zh-CN', timeOptions);
+            let dateString = now.toLocaleDateString('zh-CN', dateOptions).replace(/\//g, '-');
+            const weekday = now.toLocaleDateString('zh-CN', { weekday: 'long', timeZone: selectedTimezone });
+            dateString = `${dateString} ${weekday}`;
+
+            // 更新DOM
+            timeElement.textContent = timeString;
+            dateElement.textContent = dateString;
+            timezoneNameElement.textContent = timezoneDisplayNames[selectedTimezone];
+        }
+
+        // 初始化时钟并每秒更新
+        updateClock();
+        setInterval(updateClock, 1000);
+
+        // 监听时区切换
+        timezoneSelect.addEventListener('change', updateClock);
+    </script>
+</body>
+</html>
